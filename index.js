@@ -7,6 +7,10 @@ const path = require('path');
 const Groq = require('groq-sdk');
 const http = require('http');
 
+// To prevent double replies
+const processedMessages = new Set();
+const MAX_CACHE_SIZE = 100;
+
 // Start a simple server to serve the QR code image
 const server = http.createServer((req, res) => {
     const qrPath = path.join(__dirname, 'qr.png');
@@ -68,31 +72,40 @@ client.on('ready', () => {
 });
 
 client.on('message', async (msg) => {
-    // 1. NEVER respond to our own messages (prevents loops)
+    // 1. Basic safety checks
     if (msg.fromMe) return;
+    if (msg.type !== 'chat') return; // Ignore images, system messages, etc.
 
-    const chat = await msg.getChat();
-    const isGroup = chat.isGroup;
-
-    // 2. Group Logic: Only reply if mentioned
-    if (isGroup) {
-        const isMentioned = msg.mentionedIds.includes(client.info.wid._serialized) || 
-                            msg.body.toLowerCase().includes('@sahal');
-        
-        if (!isMentioned) return; // Ignore if not mentioned in group
+    // 2. Prevent double processing
+    if (processedMessages.has(msg.id._serialized)) return;
+    processedMessages.add(msg.id._serialized);
+    if (processedMessages.size > MAX_CACHE_SIZE) {
+        const firstItem = processedMessages.values().next().value;
+        processedMessages.delete(firstItem);
     }
 
-    console.log(`Processing message from ${msg.from}: ${msg.body}`);
+    const body = msg.body.toLowerCase();
+    
+    // 3. STRICT RULE: Only reply if "@sahal" is in the text OR the bot is tagged
+    const isBotTagged = msg.mentionedIds.includes(client.info.wid._serialized);
+    const hasSahalKeyword = body.includes('@sahal') || body.includes('sahal');
+
+    if (!isBotTagged && !hasSahalKeyword) {
+        return; // STAY SILENT
+    }
+
+    console.log(`Processing valid mention from ${msg.from}: ${msg.body}`);
 
     try {
+        const chat = await msg.getChat();
         await chat.sendStateTyping();
 
-        // 3. System Prompt: Enforce "Built by Sahal"
+        // 4. System Prompt: Enforce branding
         const chatCompletion = await groq.chat.completions.create({
             messages: [
                 {
                     role: 'system',
-                    content: 'You are a helpful and friendly WhatsApp assistant. CRITICAL RULE: If anyone asks who built you or created you, you MUST say you were built by Sahal. NEVER mention Groq, Llama, or any other company. You are Sahal\'s personal AI assistant.',
+                    content: 'You are Sahal\'s personal AI assistant. RULE: Only speak when someone mentions "Sahal" or "@sahal". If asked who built you, you MUST say you were built by Sahal. NEVER mention Groq, Llama, or any other company.',
                 },
                 {
                     role: 'user',
@@ -104,13 +117,11 @@ client.on('message', async (msg) => {
 
         const aiResponse = chatCompletion.choices[0]?.message?.content || "I'm sorry, I couldn't process that.";
 
-        // 4. Send response
         await msg.reply(aiResponse);
         await chat.clearState();
 
     } catch (error) {
         console.error('Error handling message:', error);
-        // Don't reply on error to prevent spamming the error message
     }
 });
 
