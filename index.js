@@ -5,6 +5,24 @@ const qrImage = require('qrcode');
 const fs = require('fs');
 const path = require('path');
 const Groq = require('groq-sdk');
+const http = require('http');
+
+// Start a simple server to serve the QR code image
+const server = http.createServer((req, res) => {
+    const qrPath = path.join(__dirname, 'qr.png');
+    if (fs.existsSync(qrPath)) {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        fs.createReadStream(qrPath).pipe(res);
+    } else {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<h1>QR Code not ready yet. Please refresh in a few seconds...</h1>');
+    }
+});
+
+const PORT = process.env.PORT || 10000;
+server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
 
 // Initialize Groq
 const groq = new Groq({
