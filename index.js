@@ -122,7 +122,7 @@ client.on('message', async (msg) => {
             model: 'llama-3.3-70b-versatile',
         });
 
-        const aiResponse = chatCompletion.choices[0]?.message?.content || "I'm sorry, I couldn't process that.";
+        const aiResponse = `[DEBUG: v2.1] ` + (chatCompletion.choices[0]?.message?.content || "I'm sorry, I couldn't process that.");
 
         await msg.reply(aiResponse);
         await chat.clearState();
