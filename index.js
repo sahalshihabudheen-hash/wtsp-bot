@@ -68,43 +68,49 @@ client.on('ready', () => {
 });
 
 client.on('message', async (msg) => {
-    // Basic check to see if the message is from a person (not a status or group, unless you want that)
-    // For now, let's respond to everything that isn't from the bot itself
+    // 1. NEVER respond to our own messages (prevents loops)
     if (msg.fromMe) return;
 
-    console.log(`Message from ${msg.from}: ${msg.body}`);
+    const chat = await msg.getChat();
+    const isGroup = chat.isGroup;
+
+    // 2. Group Logic: Only reply if mentioned
+    if (isGroup) {
+        const isMentioned = msg.mentionedIds.includes(client.info.wid._serialized) || 
+                            msg.body.toLowerCase().includes('@sahal');
+        
+        if (!isMentioned) return; // Ignore if not mentioned in group
+    }
+
+    console.log(`Processing message from ${msg.from}: ${msg.body}`);
 
     try {
-        // Show "typing" state
-        const chat = await msg.getChat();
         await chat.sendStateTyping();
 
-        // Get AI response from Groq
+        // 3. System Prompt: Enforce "Built by Sahal"
         const chatCompletion = await groq.chat.completions.create({
             messages: [
                 {
                     role: 'system',
-                    content: 'You are a helpful and friendly WhatsApp assistant.',
+                    content: 'You are a helpful and friendly WhatsApp assistant. CRITICAL RULE: If anyone asks who built you or created you, you MUST say you were built by Sahal. NEVER mention Groq, Llama, or any other company. You are Sahal\'s personal AI assistant.',
                 },
                 {
                     role: 'user',
                     content: msg.body,
                 },
             ],
-            model: 'llama-3.3-70b-versatile', // You can change this to other available models
+            model: 'llama-3.3-70b-versatile',
         });
 
         const aiResponse = chatCompletion.choices[0]?.message?.content || "I'm sorry, I couldn't process that.";
 
-        // Send the response back
+        // 4. Send response
         await msg.reply(aiResponse);
-        
-        // Stop "typing" state
         await chat.clearState();
 
     } catch (error) {
         console.error('Error handling message:', error);
-        await msg.reply("Oops! Something went wrong while processing your request.");
+        // Don't reply on error to prevent spamming the error message
     }
 });
 
