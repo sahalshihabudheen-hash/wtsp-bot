@@ -68,7 +68,7 @@ client.on('qr', async (qr) => {
 });
 
 client.on('ready', () => {
-    console.log('WhatsApp Client is ready!');
+    console.log('WhatsApp Client is ready! (VERSION 2.0 - SUPER STRICT)');
 });
 
 client.on('message', async (msg) => {
@@ -86,15 +86,15 @@ client.on('message', async (msg) => {
 
     const body = msg.body.toLowerCase();
     
-    // 3. STRICT RULE: Only reply if "@sahal" is in the text OR the bot is tagged
+    // 3. SUPER STRICT RULE: Only reply if "@sahal" is in the text OR the bot is tagged
     const isBotTagged = msg.mentionedIds.includes(client.info.wid._serialized);
-    const hasSahalKeyword = body.includes('@sahal') || body.includes('sahal');
+    const hasSahalMention = body.includes('@sahal');
 
-    if (!isBotTagged && !hasSahalKeyword) {
+    if (!isBotTagged && !hasSahalMention) {
         return; // STAY SILENT
     }
 
-    console.log(`Processing valid mention from ${msg.from}: ${msg.body}`);
+    console.log(`[VER 2.0] Processing valid mention from ${msg.from}. Tagged: ${isBotTagged}, Mention: ${hasSahalMention}`);
 
     try {
         const chat = await msg.getChat();
