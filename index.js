@@ -7,7 +7,8 @@ const path = require('path');
 const Groq = require('groq-sdk');
 const http = require('http');
 
-// To prevent double replies
+// To prevent double replies and old messages
+const startTime = Math.floor(Date.now() / 1000);
 const processedMessages = new Set();
 const MAX_CACHE_SIZE = 100;
 
@@ -75,6 +76,12 @@ client.on('message', async (msg) => {
     // 1. Basic safety checks
     if (msg.fromMe) return;
     if (msg.type !== 'chat') return; // Ignore images, system messages, etc.
+    
+    // Ignore messages sent BEFORE the bot started
+    if (msg.timestamp < startTime) {
+        console.log(`Skipping old message from ${msg.from}`);
+        return;
+    }
 
     // 2. Prevent double processing
     if (processedMessages.has(msg.id._serialized)) return;
